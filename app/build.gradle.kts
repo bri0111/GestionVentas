@@ -58,6 +58,20 @@ dependencies {
     // Camara
     implementation("androidx.compose.runtime:runtime-livedata:1.5.4")
 
+
+    // Pruebas unitarias (carpeta src/test)
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
+    testImplementation("io.mockk:mockk:1.13.12") // Para simular dependencias
+
+    // Pruebas de instrumentación (carpeta src/androidTest)
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test:rules:1.6.1")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+    // Si usas Room en pruebas de instrumentación
+    androidTestImplementation("androidx.room:room-testing:2.6.1")
 // CameraX
     val camerax_version = "1.4.2"
 
@@ -73,6 +87,11 @@ dependencies {
 // ML Kit Barcode Scanning
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
 
+    // Retrofit para llamadas HTTP
+    implementation("com.squareup.retrofit2:retrofit:2.9.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.9.0")
+// Coroutines para peticiones asíncronas
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
 
     implementation("androidx.room:room-runtime:2.8.5")
     implementation("androidx.room:room-ktx:2.8.5")
@@ -84,6 +103,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.compose.material:material-icons-extended")
     implementation(libs.androidx.room.common)
+
 
 
     testImplementation(libs.junit)

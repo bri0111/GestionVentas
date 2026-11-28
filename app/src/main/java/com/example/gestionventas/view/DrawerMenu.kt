@@ -1,74 +1,109 @@
 package com.example.gestionventas.view
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Fastfood
-import androidx.compose.material.icons.filled.Grass
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.LunchDining
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.material.icons.filled.ExitToApp
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import androidx.navigation.compose.rememberNavController
+import com.example.gestionventas.data.local.UserRole
 
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DrawerMenu(
-    username: String,
-    navController: NavController
-) {
-    Column(modifier = Modifier.fillMaxSize()) {
+fun DrawerMenu(rol: UserRole, navController: NavController) {
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
 
-        // Encabezado del menú
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(120.dp)
-                .background(MaterialTheme.colorScheme.primary)
-        ) {
-            Text(
-                text = "Categorías del Usuario:   $username",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.align(Alignment.BottomStart)
-            )
-        }
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            ModalDrawerSheet {
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    "Gestión de Ventas",
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(16.dp)
+                )
 
-        // Lista de opciones
-        LazyColumn(modifier = Modifier.weight(1f)) {
-            item {
+                ListItem(
+                    headlineContent = { Text(if (rol == UserRole.ENCARGADO) "Encargado" else "Vendedor") },
+                    supportingContent = { Text("Perfil activo") },
+                    leadingContent = { Icon(Icons.Default.Person, contentDescription = null) }
+                )
+
+                HorizontalDivider()
+
                 NavigationDrawerItem(
-                    label = { Text("Registrar / Ver Ventas") },
+                    label = { Text("Ventas") },
+                    icon = { Icon(Icons.Default.List, contentDescription = null) },
                     selected = false,
-                    onClick = { navController.navigate("listaVentas") },
-                    icon = {
-                        Icon(
-                            Icons.Default.Star,
-                            contentDescription = "Ventas"
-                        )
+                    onClick = {
+                        scope.launch { drawerState.close() }
+                        navController.navigate("listaVentas/${rol.name}")
+                    },
+                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                )
+
+                Spacer(Modifier.weight(1f))
+
+                HorizontalDivider()
+
+                NavigationDrawerItem(
+                    label = { Text("Cerrar Sesión") },
+                    icon = { Icon(Icons.Default.ExitToApp, contentDescription = null) },
+                    selected = false,
+                    onClick = {
+                        scope.launch { drawerState.close() }
+                        navController.navigate("login") {
+                            popUpTo(0) { inclusive = true }
+                        }
+                    },
+                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                )
+
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    ) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text("Menú Principal") },
+                    navigationIcon = {
+                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                            Icon(Icons.Default.List, contentDescription = "Abrir menú")
+                        }
                     }
                 )
             }
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .padding(padding)
+                    .fillMaxSize()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    "Bienvenido, ${if (rol == UserRole.ENCARGADO) "Encargado" else "Vendedor"}",
+                    style = MaterialTheme.typography.headlineSmall
+                )
+
+                Button(
+                    onClick = { navController.navigate("listaVentas/${rol.name}") },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Ir a Ventas")
+                }
+            }
         }
     }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun DrawerMenuPreview() {
-    val navController = rememberNavController()
-    DrawerMenu(username = "Usuario Prueba", navController = navController)
 }

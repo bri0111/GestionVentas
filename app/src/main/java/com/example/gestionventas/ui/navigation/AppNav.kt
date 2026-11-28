@@ -6,6 +6,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.gestionventas.data.local.UserRole
 import com.example.gestionventas.ui.theme.HomeScreen
 import com.example.gestionventas.ui.venta.ListaVentasScreen
 import com.example.gestionventas.ui.venta.VentaFormScreen
@@ -16,23 +17,25 @@ fun AppNav() {
     val navController = rememberNavController()
 
     NavHost(navController = navController, startDestination = "login") {
-
         composable("login") {
             HomeScreen(navController = navController)
         }
 
         composable(
-            route = "DrawerMenu/{username}",
-            arguments = listOf(
-                navArgument("username") { type = NavType.StringType }
-            )
+            route = "DrawerMenu/{rol}",
+            arguments = listOf(navArgument("rol") { type = NavType.StringType })
         ) { backStackEntry ->
-            val username = backStackEntry.arguments?.getString("username").orEmpty()
-            DrawerMenu(username = username, navController = navController)
+            val rol = UserRole.valueOf(backStackEntry.arguments?.getString("rol") ?: "VENDEDOR")
+            DrawerMenu(rol = rol, navController = navController)
         }
 
-        composable("listaVentas") {
+        composable(
+            route = "listaVentas/{rol}",
+            arguments = listOf(navArgument("rol") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val rol = UserRole.valueOf(backStackEntry.arguments?.getString("rol") ?: "VENDEDOR")
             ListaVentasScreen(
+                rolUsuario = rol,
                 onNuevaVenta = { navController.navigate("ventaForm/-1") },
                 onEditarVenta = { id -> navController.navigate("ventaForm/$id") }
             )
@@ -40,9 +43,7 @@ fun AppNav() {
 
         composable(
             route = "ventaForm/{id}",
-            arguments = listOf(
-                navArgument("id") { type = NavType.LongType }
-            )
+            arguments = listOf(navArgument("id") { type = NavType.LongType })
         ) { backStackEntry ->
             val id = backStackEntry.arguments?.getLong("id") ?: -1L
             VentaFormScreen(

@@ -7,8 +7,11 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.gestionventas.data.local.AppDatabase
+import com.example.gestionventas.data.local.UserRole
 import com.example.gestionventas.data.local.VentaEntity
+import com.example.gestionventas.data.repository.SessionManager
 import com.example.gestionventas.data.repository.VentaRepository
+
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -18,32 +21,30 @@ class VentaViewModel(app: Application) : AndroidViewModel(app) {
 
     private val repo = VentaRepository(AppDatabase.getInstance(app).ventaDao())
 
-
     var uiState by mutableStateOf(VentaUiState())
         private set
 
-
-    val ventas: StateFlow<List<VentaEntity>> = repo.obtenerVentas()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    // Lista filtrada por rol
+    val ventas: StateFlow<List<VentaEntity>> = when (SessionManager.rolUsuario) {
+        UserRole.VENDEDOR -> repo.obtenerPorVendedor(SessionManager.usernameActual)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        UserRole.ENCARGADO -> repo.obtenerTodas()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }
 
     private var ventaIdActual: Long? = null
 
-
-    fun onTipoServicioChange(v: String) {
-        uiState = uiState.copy(tipoServicio = v, tipoServicioError = null)
-    }
+    fun onTipoServicioChange(v: String) { uiState = uiState.copy(tipoServicio = v, tipoServicioError = null) }
     fun onFechaChange(v: String) { uiState = uiState.copy(fechaOperacion = v, fechaError = null) }
     fun onClienteChange(v: String) { uiState = uiState.copy(cliente = v, clienteError = null) }
-    fun onMontoChange(v: String) {
-        uiState = uiState.copy(monto = v, montoError = null)
-    }
-    fun onCodigoChange(v: String) {
-        uiState = uiState.copy(codigoAutorizacion = v, codigoError = null)
-    }
+    fun onMontoChange(v: String) { uiState = uiState.copy(monto = v, montoError = null) }
+    fun onCodigoChange(v: String) { uiState = uiState.copy(codigoAutorizacion = v, codigoError = null) }
     fun onObservacionesChange(v: String) { uiState = uiState.copy(observaciones = v) }
     fun onRespaldoCapturado(uri: String) { uiState = uiState.copy(respaldoUri = uri) }
+    fun onConvenioSeleccionado(id: Int, nombre: String) {
+        uiState = uiState.copy(idConvenio = id, tipoServicio = nombre)
+    }
 
-    //Cargar venta para editar
     fun cargarVenta(id: Long) {
         viewModelScope.launch {
             repo.obtenerVenta(id)?.let { v ->
@@ -61,7 +62,6 @@ class VentaViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
-
 
     fun validarYGuardar() {
         val s = uiState
@@ -101,16 +101,26 @@ class VentaViewModel(app: Application) : AndroidViewModel(app) {
                 codigoAutorizacion = s.codigoAutorizacion,
                 observaciones = s.observaciones,
                 respaldoUri = s.respaldoUri,
-                estado = s.estado
+                estado = if (ventaIdActual == null) "En revisión" else s.estado,
+                vendedorUsername = SessionManager.usernameActual
             )
 
             if (ventaIdActual == null) repo.guardar(entity) else repo.actualizar(entity)
             uiState = uiState.copy(guardando = false, guardadoExitosamente = true)
         }
     }
-    fun eliminarVenta(id: Long){
-        viewModelScope.launch {
-            repo.eliminar(id)
-        }
+
+    fun resetGuardado() { uiState = uiState.copy(guardadoExitosamente = false) }
+
+    fun eliminarVenta(id: Long) {
+        viewModelScope.launch { repo.eliminar(id) }
     }
+
+    fun cambiarEstado(id: Long, nuevoEstado: String) {
+        viewModelScope.launch { repo.cambiarEstado(id, nuevoEstado) }
+    }
+
+
+
+    suspend fun buscarPorCodigo(codigo: String): VentaEntity? = repo.obtenerPorCodigo(codigo)
 }

@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.gestionventas.ui.convenio.ConvenioViewModel
 import com.example.gestionventas.ui.theme.utils.CameraPermissionHelper
 import com.example.gestionventas.ui.theme.utils.QrScanner
 
@@ -27,14 +28,20 @@ fun VentaFormScreen(
 ) {
     val state = vm.uiState
     val context = LocalContext.current
+    val convenioVm: ConvenioViewModel = viewModel()
 
-    // Estado local para mostrar/ocultar el escáner QR
+    // Cargar convenios desde la API
+    LaunchedEffect(Unit) { convenioVm.cargarConvenios() }
+    var expanded by remember { mutableStateOf(false) }
+    val convenios = convenioVm.uiState.convenios
+    val convenioCargando = convenioVm.uiState.cargando
+    val convenioError = convenioVm.uiState.error
+
     var mostrarQr by remember { mutableStateOf(false) }
     var tienePermiso by remember {
         mutableStateOf(CameraPermissionHelper.hasCameraPermission(context))
     }
 
-    // Lanzador de permiso de cámara
     val permisoLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -42,20 +49,23 @@ fun VentaFormScreen(
         if (granted) mostrarQr = true
     }
 
-    // Cargar venta si es edición
+    val launcherGaleria = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        uri?.let { vm.onRespaldoCapturado(it.toString()) }
+    }
+
     LaunchedEffect(ventaId) { ventaId?.let { vm.cargarVenta(it) } }
 
-    // Volver al guardar
     LaunchedEffect(state.guardadoExitosamente) {
-        if (state.guardadoExitosamente) onGuardado()
+        if (state.guardadoExitosamente) {
+            onGuardado()
+            vm.resetGuardado()
+        }
     }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(if (ventaId == null) "Nueva Venta" else "Editar Venta") }
-            )
-        }
+        topBar = { TopAppBar(title = { Text(if (ventaId == null) "Nueva Venta" else "Editar Venta") }) }
     ) { pad ->
         Column(
             Modifier
@@ -65,15 +75,57 @@ fun VentaFormScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // --- Campos del formulario ---
-            OutlinedTextField(
-                value = state.tipoServicio,
-                onValueChange = vm::onTipoServicioChange,
-                label = { Text("Tipo de servicio") },
-                isError = state.tipoServicioError != null,
-                supportingText = { Text(state.tipoServicioError ?: "") },
-                modifier = Modifier.fillMaxWidth()
-            )
+
+
+            ExposedDropdownMenuBox(
+                expanded = expanded,
+                onExpandedChange = {
+                    if (convenios.isNotEmpty()) expanded = !expanded
+                }
+            ) {
+                OutlinedTextField(
+                    value = state.tipoServicio,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Convenio / Servicio") },
+                    isError = state.tipoServicioError != null,
+                    supportingText = {
+                        when {
+                            convenioCargando -> Text("Cargando convenios...")
+                            convenioError != null -> Text(convenioError, color = MaterialTheme.colorScheme.error)
+                            state.tipoServicioError != null -> Text(state.tipoServicioError!!)
+                            else -> Text("Toca para seleccionar")
+                        }
+                    },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                    modifier = Modifier.fillMaxWidth().menuAnchor()
+                )
+                ExposedDropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false }
+                ) {
+                    convenios.forEach { convenio ->
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(convenio.nombre)
+                                    Text(
+                                        convenio.tipo,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            },
+                            onClick = {
+                                vm.onConvenioSeleccionado(convenio.id, convenio.nombre)
+                                expanded = false
+                            }
+                        )
+                    }
+                }
+            }
+
+
             OutlinedTextField(
                 value = state.fechaOperacion,
                 onValueChange = vm::onFechaChange,
@@ -114,32 +166,28 @@ fun VentaFormScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // Botón para escanear QR
+
+            Button(
+                onClick = { launcherGaleria.launch("image/*") },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (state.respaldoUri == null) "Adjuntar comprobante (boleta/vale)" else "Comprobante adjunto")
+            }
+
+            // QR
             Button(
                 onClick = {
-                    if (tienePermiso) {
-                        mostrarQr = true
-                    } else {
-                        permisoLauncher.launch(Manifest.permission.CAMERA)
-                    }
+                    if (tienePermiso) mostrarQr = true
+                    else permisoLauncher.launch(Manifest.permission.CAMERA)
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Escanear QR del código")
             }
 
-            // Escáner QR en línea
             if (mostrarQr && tienePermiso) {
-                Text(
-                    "Enfoca el QR en el recuadro",
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(300.dp)
-                ) {
+                Text("Enfoca el QR en el recuadro", modifier = Modifier.align(Alignment.CenterHorizontally))
+                Box(Modifier.fillMaxWidth().height(300.dp)) {
                     QrScanner(
                         onQrCodeScanned = { codigo ->
                             vm.onCodigoChange(codigo)
@@ -148,15 +196,11 @@ fun VentaFormScreen(
                         modifier = Modifier.fillMaxSize()
                     )
                 }
-                TextButton(
-                    onClick = { mostrarQr = false },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                TextButton(onClick = { mostrarQr = false }, modifier = Modifier.fillMaxWidth()) {
                     Text("Cancelar escaneo")
                 }
             }
 
-            // Botón Guardar
             Button(
                 onClick = vm::validarYGuardar,
                 enabled = !state.guardando,

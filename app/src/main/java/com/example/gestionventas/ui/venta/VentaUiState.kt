@@ -2,6 +2,7 @@ package com.example.gestionventas.ui.venta
 
 data class VentaUiState(
     val tipoServicio: String = "",
+    val idConvenio: Int = 0,
     val fechaOperacion: String = "",
     val cliente: String = "",
     val monto: String = "",

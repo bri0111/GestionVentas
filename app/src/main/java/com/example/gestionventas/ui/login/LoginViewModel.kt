@@ -4,7 +4,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import com.example.gestionventas.data.local.UserRole
 import com.example.gestionventas.data.repository.AuthRepository
+import com.example.gestionventas.data.repository.SessionManager
+
 
 class LoginViewModel(
     private val repo: AuthRepository = AuthRepository()
@@ -21,12 +24,17 @@ class LoginViewModel(
         uiState = uiState.copy(password = value, error = null)
     }
 
-    fun submit(onSuccess: (String) -> Unit) {
+    fun submit(onSuccess: (UserRole) -> Unit) {
         uiState = uiState.copy(isLoading = true, error = null)
-        val ok = repo.login(uiState.username.trim(), uiState.password)
+        val cred = repo.login(uiState.username.trim(), uiState.password)
         uiState = uiState.copy(isLoading = false)
 
-        if (ok) onSuccess(uiState.username.trim())
-        else uiState = uiState.copy(error = "Credenciales inválidas")
+        if (cred != null) {
+            SessionManager.rolUsuario = cred.role
+            SessionManager.usernameActual = cred.username
+            onSuccess(cred.role)
+        } else {
+            uiState = uiState.copy(error = "Credenciales inválidas")
+        }
     }
 }
