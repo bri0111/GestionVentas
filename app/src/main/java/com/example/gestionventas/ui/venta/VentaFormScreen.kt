@@ -85,8 +85,8 @@ fun VentaFormScreen(
             ) {
                 OutlinedTextField(
                     value = state.tipoServicio,
-                    onValueChange = {},
-                    readOnly = true,
+                    onValueChange = {vm.onTipoServicioChange(it)},
+
                     label = { Text("Convenio / Servicio") },
                     isError = state.tipoServicioError != null,
                     supportingText = {
