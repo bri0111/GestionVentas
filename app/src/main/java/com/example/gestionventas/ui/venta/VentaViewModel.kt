@@ -19,6 +19,11 @@ import kotlinx.coroutines.launch
 
 class VentaViewModel(app: Application) : AndroidViewModel(app) {
 
+    var ventaBuscada by mutableStateOf<VentaEntity?>(null)
+        private set
+
+    var errorBusqueda by mutableStateOf<String?>(null)
+        private set
     private val repo = VentaRepository(AppDatabase.getInstance(app).ventaDao())
 
     var uiState by mutableStateOf(VentaUiState())
@@ -122,5 +127,27 @@ class VentaViewModel(app: Application) : AndroidViewModel(app) {
 
 
 
-    suspend fun buscarPorCodigo(codigo: String): VentaEntity? = repo.obtenerPorCodigo(codigo)
-}
+    fun buscarPorCodigo(codigo: String) {
+        viewModelScope.launch {
+            errorBusqueda = null
+            ventaBuscada = null
+            if (codigo.isBlank()) {
+                errorBusqueda = "Ingresa un código"
+                return@launch
+            }
+            val venta = repo.obtenerPorCodigo(codigo)
+            if (venta != null) {
+                ventaBuscada = venta
+            } else {
+                errorBusqueda = "No se encontró ninguna venta con ese código"
+            }
+        }
+    }
+
+    fun limpiarBusqueda() {
+        ventaBuscada = null
+        errorBusqueda = null
+    }
+
+    }
+

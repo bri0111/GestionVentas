@@ -16,7 +16,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.gestionventas.data.local.UserRole
 import com.example.gestionventas.data.local.VentaEntity
 
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ListaVentasScreen(
@@ -27,6 +26,7 @@ fun ListaVentasScreen(
 ) {
     val ventas by vm.ventas.collectAsState()
 
+    // Estados para el buscador general
     var textoBusqueda by remember { mutableStateOf("") }
     val ventasFiltradas by remember(ventas, textoBusqueda) {
         derivedStateOf {
@@ -39,10 +39,16 @@ fun ListaVentasScreen(
         }
     }
 
+    // Estados para los diálogos
     var ventaAEliminar by remember { mutableStateOf<Long?>(null) }
     var ventaAValidar by remember { mutableStateOf<VentaEntity?>(null) }
 
+    // Estados para la búsqueda por código (Encargado)
+    var codigoBusqueda by remember { mutableStateOf("") }
+    val ventaBuscada = vm.ventaBuscada
+    val errorBusqueda = vm.errorBusqueda
 
+    // --- Diálogo Eliminar ---
     if (ventaAEliminar != null) {
         AlertDialog(
             onDismissRequest = { ventaAEliminar = null },
@@ -58,7 +64,7 @@ fun ListaVentasScreen(
         )
     }
 
-
+    // --- Diálogo Validar ---
     if (ventaAValidar != null) {
         AlertDialog(
             onDismissRequest = { ventaAValidar = null },
@@ -96,14 +102,73 @@ fun ListaVentasScreen(
         }
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
+
+            // --- SECCIÓN NUEVA: BÚSQUEDA POR CÓDIGO (Solo Encargado) ---
+            if (rolUsuario == UserRole.ENCARGADO) {
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("Validar Código de Autorización", style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(8.dp))
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                value = codigoBusqueda,
+                                onValueChange = { codigoBusqueda = it },
+                                label = { Text("Código (Ej: AUT-123)") },
+                                modifier = Modifier.weight(1f),
+                                singleLine = true,
+                                isError = errorBusqueda != null
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Button(onClick = { vm.buscarPorCodigo(codigoBusqueda) }) {
+                                Text("Buscar")
+                            }
+                        }
+
+                        if (errorBusqueda != null) {
+                            Text(
+                                errorBusqueda,
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                        }
+
+                        if (ventaBuscada != null) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "Encontrada: ${ventaBuscada.cliente} - $${ventaBuscada.monto} (${ventaBuscada.estado})",
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Button(
+                                onClick = {
+                                    ventaAValidar = ventaBuscada
+                                    vm.limpiarBusqueda()
+                                    codigoBusqueda = ""
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Validar esta venta")
+                            }
+                        }
+                    }
+                }
+            }
+
+            // --- BUSCADOR GENERAL (Filtro de la lista) ---
             OutlinedTextField(
                 value = textoBusqueda,
                 onValueChange = { textoBusqueda = it },
-                label = { Text(if (rolUsuario == UserRole.ENCARGADO) "Buscar por código, cliente o estado" else "Buscar en mis ventas") },
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                label = { Text(if (rolUsuario == UserRole.ENCARGADO) "Filtrar lista por código, cliente o estado" else "Buscar en mis ventas") },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 singleLine = true
             )
 
+            // --- LISTA DE VENTAS ---
             if (ventasFiltradas.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text("No hay ventas registradas")
