@@ -1,11 +1,12 @@
 Gestión de Ventas
 Integrantes
-- Enzo Palominos
 - Britany Carreño
+- Enzo Palominos
+  
 1. Descripción del proyecto
 Gestión de Ventas es una aplicación móvil Android desarrollada en Kotlin con Jetpack Compose, acompañada de una API REST propia desarrollada con Kotlin y Spring Boot. Su objetivo es permitir el registro y la consulta de ventas, con acceso diferenciado por rol de usuario.
 
-La aplicación incluye, según el código fuente revisado:
+La aplicación incluye:
 - Inicio de sesión con perfiles de vendedor y encargado.
 - Registro y edición de ventas con tipo de servicio/convenio, fecha, cliente, monto y código de autorización.
 - Listado y consulta de ventas.
@@ -14,7 +15,7 @@ La aplicación incluye, según el código fuente revisado:
 - Lectura de códigos QR mediante la cámara.
 - Persistencia local de ventas mediante Room.
 - Comunicación con la API propia para enviar ventas y consultar ventas remotas.
-Nota: la autenticación que aparece en el código está implementada localmente con credenciales definidas en Credential.kt; no corresponde a un servicio externo de autenticación.
+- Comunicacion con api externa para ver el valor de la UF
 
 2. Tecnologías utilizadas
 Aplicación móvil
